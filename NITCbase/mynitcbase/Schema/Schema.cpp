@@ -4,7 +4,7 @@
 #include <cstring>
 
 
-// // Stage 5
+// // // Stage 5
 
 // int Schema::openRel(char relName[ATTR_SIZE]) {
 //   int ret = OpenRelTable::openRel(relName);
