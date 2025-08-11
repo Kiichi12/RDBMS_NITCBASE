@@ -34,6 +34,7 @@ int Algebra::select(char srcRel[ATTR_SIZE], char targetRel[ATTR_SIZE], char attr
     AttrCatEntry attrCatEntry;
     if(AttrCacheTable::getAttrCatEntry(srcRelId, attr, &attrCatEntry) != SUCCESS)
     {
+        // printf("Algebra::select: Attribute %s not found in relation %s\n", attr, srcRel);
         return E_ATTRNOTEXIST;
     }
 

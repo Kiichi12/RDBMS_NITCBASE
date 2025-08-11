@@ -4,35 +4,38 @@
 #include <cstring>
 
 
-// // // Stage 5
+// Stage 5
 
-// int Schema::openRel(char relName[ATTR_SIZE]) {
-//   int ret = OpenRelTable::openRel(relName);
+int Schema::openRel(char relName[ATTR_SIZE]) {
+  int ret = OpenRelTable::openRel(relName);
 
-//   // the OpenRelTable::openRel() function returns the rel-id if successful
-//   // a valid rel-id will be within the range 0 <= relId < MAX_OPEN and any
-//   // error codes will be negative
-//   if(ret >= 0){
-//     return SUCCESS;
-//   }
+  // the OpenRelTable::openRel() function returns the rel-id if successful
+  // a valid rel-id will be within the range 0 <= relId < MAX_OPEN and any
+  // error codes will be negative
 
-//   //otherwise it returns an error message
-//   return ret;
-// }
+  if(ret >= 0)
+  {
+    return SUCCESS;
+  }
 
-// int Schema::closeRel(char relName[ATTR_SIZE]) {
-//   if (/* relation is relation catalog or attribute catalog */) {
-//     return E_NOTPERMITTED;
-//   }
+  //otherwise it returns an error message
+  return ret;
+}
 
-//   // this function returns the rel-id of a relation if it is open or
-//   // E_RELNOTOPEN if it is not. we will implement this later.
-//   int relId = OpenRelTable::getRelId(relName);
+int Schema::closeRel(char relName[ATTR_SIZE]) {
+  if (strcmp(relName, RELCAT_RELNAME) == 0 || 
+      strcmp(relName, ATTRCAT_RELNAME) == 0) {
+    return E_NOTPERMITTED;
+  }
 
-//   if (/* relation is not open */) {
-//     return E_RELNOTOPEN;
-//   }
+  // this function returns the rel-id of a relation if it is open or
+  // E_RELNOTOPEN if it is not. we will implement this later.
+  int relId = OpenRelTable::getRelId(relName);
 
-//   return OpenRelTable::closeRel(relId);
-// }
+  if (relId == E_RELNOTOPEN) {
+    return E_RELNOTOPEN;
+  }
+
+  return OpenRelTable::closeRel(relId);
+}
 

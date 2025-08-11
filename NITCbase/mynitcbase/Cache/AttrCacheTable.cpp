@@ -1,6 +1,6 @@
 #include "AttrCacheTable.h"
 #include <cstring>
-// #include <iostream> //for verification
+#include <iostream> //for verification
 
 // // Stage 3 - basic cache
 // AttrCacheEntry *AttrCacheTable::attrCache[MAX_OPEN];
@@ -82,8 +82,9 @@ int AttrCacheTable::getAttrCatEntry(int relId, int attrOffset, AttrCatEntry *att
     return E_ATTRNOTEXIST;
 }
 
-int AttrCacheTable::getAttrCatEntry(int relId, char *attrName, AttrCatEntry *attrCatBuf)
+int AttrCacheTable::getAttrCatEntry(int relId, char attrName[ATTR_SIZE], AttrCatEntry *attrCatBuf)
 {
+    // printf("getAttrCatEntry called with relId: %d, attrName: %s\n", relId, attrName);
     if(relId < 0 || relId > MAX_OPEN)
     {
         return E_OUTOFBOUND;
@@ -97,9 +98,10 @@ int AttrCacheTable::getAttrCatEntry(int relId, char *attrName, AttrCatEntry *att
         entry != nullptr;
         entry = entry->next)
     {
+        // printf("comparing %s and %s\n",entry->attrCatEntry.attrName, attrName);
         if(strcmp(entry->attrCatEntry.attrName, attrName) == 0)
         {
-            // printf("code was here...offset %d found in getAttrCatEntry\n", attrOffset);
+            // printf("code was here...offset %d found in getAttrCatEntry\n", entry->attrCatEntry.offset);
             strcpy(attrCatBuf->relName, entry->attrCatEntry.relName);
             strcpy(attrCatBuf->attrName, entry->attrCatEntry.attrName);
             attrCatBuf->attrType = (int)entry->attrCatEntry.attrType;
