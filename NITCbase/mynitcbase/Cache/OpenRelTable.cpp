@@ -755,54 +755,66 @@ int OpenRelTable::openRel(char relName[ATTR_SIZE])
 }
 
 
-int OpenRelTable::closeRel(int relId) {
-  if (relId == 0 || relId == 1) {
+int OpenRelTable::closeRel(int relId) 
+{
+    if (relId == 0 || relId == 1) {
     return E_NOTPERMITTED;
-  }
+    }
 
-  if (relId < 0 || relId >= MAX_OPEN) {
+    if (relId < 0 || relId >= MAX_OPEN) {
     return E_OUTOFBOUND;
-  }
+    }
 
-  if (tableMetaInfo[relId].free) {
+    if (tableMetaInfo[relId].free) {
     return E_RELNOTOPEN;
-  }
+    }
 
-  // free the memory allocated in the relation and attribute caches which was
-  // allocated in the OpenRelTable::openRel() function
-  free(RelCacheTable::relCache[relId]);
+    // free the memory allocated in the relation and attribute caches which was
+    // allocated in the OpenRelTable::openRel() function
+    free(RelCacheTable::relCache[relId]);
+    AttrCacheEntry *attrCacheHead = AttrCacheTable::attrCache[relId];
+    while (attrCacheHead != nullptr) {
+        AttrCacheEntry *temp = attrCacheHead;
+        attrCacheHead = attrCacheHead->next;
+        free(temp);
+    }
+    // AttrCacheTable::attrCache[relId] = nullptr; // reset the attribute cache for this relation
+    // free(AttrCacheTable::attrCache[relId]);
 
-  tableMetaInfo[relId].free = true;
-  tableMetaInfo[relId].relName[0] = '\0'; // reset the relation name
 
-  RelCacheTable::relCache[relId] = nullptr;
-  // update `tableMetaInfo` to set `relId` as a free slot
-  // update `relCache` and `attrCache` to set the entry at `relId` to nullptr
+    tableMetaInfo[relId].free = true;
+    tableMetaInfo[relId].relName[0] = '\0'; // reset the relation name
 
-  return SUCCESS;
+
+
+    RelCacheTable::relCache[relId] = nullptr;
+    // update `tableMetaInfo` to set `relId` as a free slot
+    // update `relCache` and `attrCache` to set the entry at `relId` to nullptr
+
+    return SUCCESS;
 }
 
 
 OpenRelTable::~OpenRelTable()
 {
-    for(int i = 0; i < MAX_OPEN; i++) {
-        if(RelCacheTable::relCache[i] != nullptr) {
-            free(RelCacheTable::relCache[i]);
-            RelCacheTable::relCache[i] = nullptr;
-        }
-    }
+    // for(int i = 0; i < MAX_OPEN; i++) {
+    //     if(RelCacheTable::relCache[i] != nullptr) {
+    //         free(RelCacheTable::relCache[i]);
+    //         RelCacheTable::relCache[i] = nullptr;
+    //     }
+    // }
     
-    for(int i = 0; i < MAX_OPEN; i++) {
-        struct AttrCacheEntry* entry = AttrCacheTable::attrCache[i];
-        while(entry != nullptr) {
-            struct AttrCacheEntry* temp = entry;
-            entry = entry->next;
-            free(temp);
-        }
-        AttrCacheTable::attrCache[i] = nullptr;
-    }
+    // for(int i = 0; i < MAX_OPEN; i++) {
+    //     struct AttrCacheEntry* entry = AttrCacheTable::attrCache[i];
+    //     while(entry != nullptr) {
+    //         struct AttrCacheEntry* temp = entry;
+    //         entry = entry->next;
+    //         free(temp);
+    //     }
+    //     AttrCacheTable::attrCache[i] = nullptr;
+    // }
 
-    for (int i = 2; i < MAX_OPEN; ++i) 
+    for (int i = 0; i < MAX_OPEN; ++i) 
     {
         if (!tableMetaInfo[i].free) 
         {

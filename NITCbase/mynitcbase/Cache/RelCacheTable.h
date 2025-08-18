@@ -12,10 +12,8 @@ typedef struct RelCatEntry {
   int firstBlk;
   int lastBlk;
   int numSlotsPerBlk;
-
   // //Stage 4 modification num of blocks used
   // int numBlocks;
-
 } RelCatEntry;
 
 typedef struct RelCacheEntry {
