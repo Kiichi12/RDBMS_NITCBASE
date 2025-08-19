@@ -353,3 +353,127 @@ int BlockAccess::renameAttribute(char relName[ATTR_SIZE], char oldAttrName[ATTR_
 
     return SUCCESS;
 }
+
+// Stage 7 - Insert implementation
+int BlockAccess::insert(int relId, union Attribute *record)
+{
+    RelCatEntry relCatEntry;
+    if(RelCacheTable::getRelCatEntry(relId, &relCatEntry) != SUCCESS)
+    {
+        return E_RELNOTEXIST;
+    }
+
+    int blockNum = relCatEntry.firstBlk;
+
+    RecId recId{-1, -1};
+
+    int numSlots = relCatEntry.numSlotsPerBlk;
+    int numAttrs = relCatEntry.numAttrs;
+
+    int prevBlockNum = -1;
+
+    while(blockNum != -1)
+    {
+        RecBuffer currBlock(blockNum);
+        struct HeadInfo head;
+        currBlock.getHeader(&head);
+
+        unsigned char slotMap[head.numSlots];
+        currBlock.getSlotMap(slotMap);
+
+        for(int i = 0; i < head.numSlots; i++)
+        {
+            if(slotMap[i] == SLOT_UNOCCUPIED)
+            {
+                recId.block = blockNum;
+                recId.slot = i;
+                break;
+            }
+        }
+
+        if(recId.block != -1 && recId.slot != -1)
+        {
+            break;
+        }
+
+        prevBlockNum = blockNum;
+        blockNum = head.rblock;
+    }
+
+    if(recId.block == -1 && recId.slot == -1)
+    {
+        if(relId == RELCAT_RELID)
+        {
+            return E_MAXRELATIONS;
+        }
+
+        RecBuffer newBlock;
+        int newBlockNum = newBlock.getBlockNum();
+
+        if(newBlockNum == E_DISKFULL)
+        {
+            return newBlockNum;
+        }
+
+        recId.block = newBlockNum;
+        recId.slot = 0;
+
+        struct HeadInfo head;
+        // newBlock.getHeader(&head);
+        head.pblock = -1;
+        head.rblock = -1;
+        head.lblock = prevBlockNum;
+        head.numAttrs = numAttrs;
+        head.numSlots = numSlots;
+        head.numEntries = 0;
+        head.blockType = REC;
+
+        newBlock.setHeader(&head);
+
+        unsigned char slotMap[numSlots];
+        for(int i = 0; i < numSlots; i++)
+        {
+            slotMap[i] = SLOT_UNOCCUPIED;
+        }
+
+        newBlock.setSlotMap(slotMap);
+
+        if(prevBlockNum != -1)
+        {
+            RecBuffer prevBlock(prevBlockNum);
+            struct HeadInfo prevHead;
+            prevBlock.getHeader(&prevHead);
+            prevHead.rblock = newBlockNum;
+            prevBlock.setHeader(&prevHead);
+        }
+        else
+        {
+            relCatEntry.firstBlk = newBlockNum;
+            RelCacheTable::setRelCatEntry(relId, &relCatEntry);
+        }
+
+        relCatEntry.lastBlk = newBlockNum;
+        RelCacheTable::setRelCatEntry(relId, &relCatEntry);
+    }
+
+    RecBuffer newBlock(recId.block);
+
+    newBlock.setRecord(record, recId.slot);
+
+    unsigned char slotMap[numSlots];
+    newBlock.getSlotMap(slotMap);
+
+    slotMap[recId.slot] = SLOT_OCCUPIED;
+    newBlock.setSlotMap(slotMap);
+
+    struct HeadInfo head;
+    newBlock.getHeader(&head);
+
+    head.numEntries++;
+    newBlock.setHeader(&head);
+
+    relCatEntry.numRecs++;
+    RelCacheTable::setRelCatEntry(relId, &relCatEntry);
+
+    return SUCCESS;
+}
