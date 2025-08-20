@@ -6,12 +6,16 @@
 int Frontend::create_table(char relname[ATTR_SIZE], int no_attrs, char attributes[][ATTR_SIZE],
                            int type_attrs[]) {
   // Schema::createRel
-  return SUCCESS;
+  // return SUCCESS;
+  // Stage 8
+  return Schema::createRel(relname, no_attrs, attributes, type_attrs);
 }
 
 int Frontend::drop_table(char relname[ATTR_SIZE]) {
   // Schema::deleteRel
-  return SUCCESS;
+  // return SUCCESS;
+  // Stage 8
+  return Schema::deleteRel(relname);
 }
 
 int Frontend::open_table(char relname[ATTR_SIZE]) {

@@ -852,31 +852,110 @@ int OpenRelTable::closeRel(int relId)
     return SUCCESS;
 }
 
+// OpenRelTable::~OpenRelTable()
+// {
+//     // for(int i = 0; i < MAX_OPEN; i++) {
+//     //     if(RelCacheTable::relCache[i] != nullptr) {
+//     //         free(RelCacheTable::relCache[i]);
+//     //         RelCacheTable::relCache[i] = nullptr;
+//     //     }
+//     // }
+    
+//     // for(int i = 0; i < MAX_OPEN; i++) {
+//     //     struct AttrCacheEntry* entry = AttrCacheTable::attrCache[i];
+//     //     while(entry != nullptr) {
+//     //         struct AttrCacheEntry* temp = entry;
+//     //         entry = entry->next;
+//     //         free(temp);
+//     //     }
+//     //     AttrCacheTable::attrCache[i] = nullptr;
+//     // }
+
+//     for (int i = 0; i < MAX_OPEN; ++i) 
+//     {
+//         if (!tableMetaInfo[i].free) 
+//         {
+//             OpenRelTable::closeRel(i); // we will implement this function later
+//         }
+//     }
+//     // printf("relcat and atrrcat removed from cache\n");
+// }
+
+// Stage 8 - destructor
 OpenRelTable::~OpenRelTable()
 {
-    // for(int i = 0; i < MAX_OPEN; i++) {
-    //     if(RelCacheTable::relCache[i] != nullptr) {
-    //         free(RelCacheTable::relCache[i]);
-    //         RelCacheTable::relCache[i] = nullptr;
-    //     }
-    // }
-    
-    // for(int i = 0; i < MAX_OPEN; i++) {
-    //     struct AttrCacheEntry* entry = AttrCacheTable::attrCache[i];
-    //     while(entry != nullptr) {
-    //         struct AttrCacheEntry* temp = entry;
-    //         entry = entry->next;
-    //         free(temp);
-    //     }
-    //     AttrCacheTable::attrCache[i] = nullptr;
-    // }
-
-    for (int i = 0; i < MAX_OPEN; ++i) 
+    for (int i = 2; i < MAX_OPEN; ++i) 
     {
         if (!tableMetaInfo[i].free) 
         {
             OpenRelTable::closeRel(i); // we will implement this function later
         }
     }
+
+    if(RelCacheTable::relCache[ATTRCAT_RELID]->dirty)
+    {
+        RelCatEntry relCatEntry;
+        RelCacheTable::getRelCatEntry(ATTRCAT_RELID, &relCatEntry);
+
+        Attribute relCatRecord[RELCAT_NO_ATTRS];
+        RelCacheTable::relCatEntryToRecord(&relCatEntry, relCatRecord);
+
+        RecId recId;
+        recId.block = RelCacheTable::relCache[ATTRCAT_RELID]->recId.block;
+        recId.slot = RelCacheTable::relCache[ATTRCAT_RELID]->recId.slot;
+
+        RecBuffer relCatBuffer(recId.block);
+        relCatBuffer.setRecord(relCatRecord, recId.slot);
+    }
+    // free the memory allocated in the relation and attribute caches which was
+    // allocated in the OpenRelTable::openRel() function
+    free(RelCacheTable::relCache[ATTRCAT_RELID]);
+
+    if(RelCacheTable::relCache[RELCAT_RELID]->dirty)
+    {
+        RelCatEntry relCatEntry;
+        RelCacheTable::getRelCatEntry(RELCAT_RELID, &relCatEntry);
+
+        Attribute relCatRecord[RELCAT_NO_ATTRS];
+        RelCacheTable::relCatEntryToRecord(&relCatEntry, relCatRecord);
+
+        RecId recId;
+        recId.block = RelCacheTable::relCache[RELCAT_RELID]->recId.block;
+        recId.slot = RelCacheTable::relCache[RELCAT_RELID]->recId.slot;
+
+        RecBuffer relCatBuffer(recId.block);
+        relCatBuffer.setRecord(relCatRecord, recId.slot);
+    }
+    free(RelCacheTable::relCache[RELCAT_RELID]);
+
+    for(int i = ATTRCAT_RELID; i >= RELCAT_RELID; i--)
+    {
+        AttrCacheEntry *curr = AttrCacheTable::attrCache[i], *next = nullptr;
+        for(int j = 0; j < ATTRCAT_NO_ATTRS; j++)
+        {
+            next = curr->next;
+
+            if(curr->dirty)
+            {
+                AttrCatEntry attrCatEntry;
+                AttrCacheTable::getAttrCatEntry(i, j, &attrCatEntry);
+
+                Attribute attrCatRecord[ATTRCAT_NO_ATTRS];
+                AttrCacheTable::attrCatEntryToRecord(&attrCatEntry, attrCatRecord);
+
+                RecId recId;
+                recId.block = curr->recId.block;
+                recId.slot = curr->recId.slot;
+
+                RecBuffer attrCatBuffer(recId.block);
+                attrCatBuffer.setRecord(attrCatRecord, recId.slot);
+            }
+            free(curr);
+            curr = next;
+        }
+    }
+    
     // printf("relcat and atrrcat removed from cache\n");
 }
+
+

@@ -365,7 +365,9 @@ int BlockAccess::insert(int relId, union Attribute *record)
 
     int blockNum = relCatEntry.firstBlk;
 
-    RecId recId{-1, -1};
+    RecId recId;
+    recId.block = -1;
+    recId.slot = -1;
 
     int numSlots = relCatEntry.numSlotsPerBlk;
     int numAttrs = relCatEntry.numAttrs;
@@ -448,11 +450,13 @@ int BlockAccess::insert(int relId, union Attribute *record)
         }
         else
         {
-            relCatEntry.firstBlk = newBlockNum;
+            // relCatEntry.firstBlk = newBlockNum;
+            relCatEntry.firstBlk = recId.block;
             RelCacheTable::setRelCatEntry(relId, &relCatEntry);
         }
 
-        relCatEntry.lastBlk = newBlockNum;
+        // relCatEntry.lastBlk = newBlockNum;
+        relCatEntry.lastBlk = recId.block;
         RelCacheTable::setRelCatEntry(relId, &relCatEntry);
     }
 
@@ -474,6 +478,156 @@ int BlockAccess::insert(int relId, union Attribute *record)
 
     relCatEntry.numRecs++;
     RelCacheTable::setRelCatEntry(relId, &relCatEntry);
+
+    return SUCCESS;
+}
+
+// Stage 8 - for delete Realtion
+int BlockAccess::search(int relid, Attribute *record, char *attrName, Attribute attrVal, int op)
+{
+    RecId recId;
+
+    recId = BlockAccess::linearSearch(relid, attrName, attrVal, op);
+
+    if (recId.block == -1 && recId.slot == -1)
+    {
+        return E_NOTFOUND;
+    }
+
+    RecBuffer recBuffer(recId.block);
+    struct HeadInfo head;
+    recBuffer.getHeader(&head);
+    union Attribute rec[head.numAttrs];
+    recBuffer.getRecord(rec, recId.slot);
+
+    return SUCCESS;
+}
+
+int BlockAccess::deleteRelation(char relName[ATTR_SIZE])
+{
+    if(strcmp(relName, RELCAT_RELNAME) == 0 || strcmp(relName, ATTRCAT_RELNAME) == 0)
+    {
+        return E_NOTPERMITTED;
+    }
+
+    RelCacheTable::resetSearchIndex(RELCAT_RELID);
+
+    Attribute relNameAttr;
+    strcpy(relNameAttr.sVal, relName);
+    // printf("Deleting relation %s from RELCAT\n", relName);
+    RecId searchIndex = BlockAccess::linearSearch(RELCAT_RELID, RELCAT_ATTR_RELNAME, relNameAttr, EQ);
+    RecId relCatRecId = searchIndex;
+    if(searchIndex.block == -1 && searchIndex.slot == -1)
+    {
+        return E_RELNOTEXIST;
+    }
+
+    RecBuffer relCatBlock(searchIndex.block);
+    Attribute record[RELCAT_NO_ATTRS];
+    relCatBlock.getRecord(record, searchIndex.slot);
+
+    int firstBlk = record[RELCAT_FIRST_BLOCK_INDEX].nVal;
+    int numAttrs = record[RELCAT_NO_ATTRIBUTES_INDEX].nVal;
+
+    int currBlockNum = firstBlk;
+    // printf("Going to release blocks for relation %s\n", relName);
+
+    while(currBlockNum != -1)
+    {
+
+        RecBuffer currBlock(currBlockNum);
+        struct HeadInfo currHead;
+        currBlock.getHeader(&currHead);
+
+        currBlockNum = currHead.rblock;
+
+        currBlock.releaseBlock();
+    }
+
+    RelCacheTable::resetSearchIndex(ATTRCAT_RELID);
+
+    int nAttrDeleted = 0;
+
+    while(true)
+    {
+        searchIndex = BlockAccess::linearSearch(ATTRCAT_RELID, RELCAT_ATTR_RELNAME, relNameAttr, EQ);
+        if(searchIndex.block == -1 && searchIndex.slot == -1)
+        {
+            // printf("No more attributes to delete for relation %s\n", relName);
+            break;
+        }
+        nAttrDeleted++;
+
+        RecBuffer attrCatBlock(searchIndex.block);
+
+        HeadInfo head;
+        attrCatBlock.getHeader(&head);
+
+        Attribute attrCatRec[ATTRCAT_NO_ATTRS];
+        attrCatBlock.getRecord(attrCatRec, searchIndex.slot);
+
+        int rootBlockNum = attrCatRec[ATTRCAT_ROOT_BLOCK_INDEX].nVal;
+
+        unsigned char slotMap[head.numSlots];
+        attrCatBlock.getSlotMap(slotMap);
+        slotMap[searchIndex.slot] = SLOT_UNOCCUPIED;
+        attrCatBlock.setSlotMap(slotMap);
+
+        head.numEntries--;
+        attrCatBlock.setHeader(&head);
+
+        if(head.numEntries == 0)
+        {
+            RecBuffer prevBlock(head.lblock);
+            struct HeadInfo prevHead;
+            prevBlock.getHeader(&prevHead);
+            prevHead.rblock = head.rblock;
+            prevBlock.setHeader(&prevHead);
+
+            if(head.rblock != INVALID_BLOCKNUM)
+            {
+                RecBuffer nextBlock (head.rblock);
+
+                HeadInfo nextHead;
+                nextBlock.getHeader(&nextHead);
+
+                nextHead.lblock = head.lblock;
+                nextBlock.setHeader(&nextHead);
+            }
+            else
+            {
+                RelCatEntry relCatEntry;
+                RelCacheTable::getRelCatEntry(ATTRCAT_RELID, &relCatEntry);
+                
+                relCatEntry.lastBlk = head.lblock;
+            }
+
+            attrCatBlock.releaseBlock();
+        }
+        
+        // printf("Deleted %d attributes from relation %s\n", nAttrDeleted, relName);
+    }
+
+    HeadInfo relCatHead;
+    relCatBlock.getHeader(&relCatHead);
+
+    relCatHead.numEntries--;
+    relCatBlock.setHeader(&relCatHead);
+
+    unsigned char slotMap[relCatHead.numSlots];
+    relCatBlock.getSlotMap(slotMap);
+    slotMap[relCatRecId.slot] = SLOT_UNOCCUPIED;
+    relCatBlock.setSlotMap(slotMap);
+
+    RelCatEntry relCatEntry;
+    RelCacheTable::getRelCatEntry(RELCAT_RELID, &relCatEntry);
+
+    relCatEntry.numRecs--;
+    RelCacheTable::setRelCatEntry(RELCAT_RELID, &relCatEntry);
+
+    RelCacheTable::getRelCatEntry(ATTRCAT_RELID, &relCatEntry);
+    relCatEntry.numRecs -= nAttrDeleted;
+    RelCacheTable::setRelCatEntry(ATTRCAT_RELID, &relCatEntry);
 
     return SUCCESS;
 }

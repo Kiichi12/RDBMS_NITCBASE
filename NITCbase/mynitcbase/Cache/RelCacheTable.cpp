@@ -179,7 +179,7 @@ int RelCacheTable::setRelCatEntry(int relId, RelCatEntry *relCatBuf)
 
     memcpy(&(RelCacheTable::relCache[relId]->relCatEntry), relCatBuf, sizeof(RelCatEntry));
 
-    relCache[relId]->dirty = true;
+    RelCacheTable::relCache[relId]->dirty = true;
 
     return SUCCESS;
 }
@@ -236,7 +236,8 @@ int RelCacheTable::setSearchIndex(int relId, RecId* searchIndex)
         return E_RELNOTOPEN;
     }
 
-    relCache[relId]->searchIndex = *searchIndex;
+    relCache[relId]->searchIndex.block = searchIndex->block;
+    relCache[relId]->searchIndex.slot = searchIndex->slot;
 
     return SUCCESS;
 }

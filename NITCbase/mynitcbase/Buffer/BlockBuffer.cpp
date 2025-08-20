@@ -593,9 +593,10 @@ int RecBuffer::getSlotMap(unsigned char *slotMap)
         return ret;
     }
 
-    struct HeadInfo head;
+    RecBuffer recBlock(this->blockNum);
 
-    getHeader(&head);
+    struct HeadInfo head;
+    recBlock.getHeader(&head);
 
     int slotCount = head.numSlots;
 
@@ -662,6 +663,8 @@ int BlockBuffer::getHeader(struct HeadInfo *head)
     memcpy(&head->numAttrs, bufferPtr+20, 4);
     memcpy(&head->rblock, bufferPtr+12, 4);
     memcpy(&head->lblock, bufferPtr+8, 4);
+    memcpy(&head->pblock, bufferPtr+4, 4);
+    memcpy(&head->blockType, bufferPtr, 4);
 
     return SUCCESS;
 }
@@ -776,5 +779,29 @@ int BlockBuffer::loadBlockAndGetBufferPtr(unsigned char **bufferPtr)
     *bufferPtr = StaticBuffer::blocks[bufferNum];
 
     return SUCCESS;
+}
+
+// Stage 8 - create and delete Table
+// function to release the block
+void BlockBuffer::releaseBlock()
+{
+    if (this->blockNum < 0 || this->blockNum >= DISK_BLOCKS) {
+        std::cout << "Invalid block number, freeing it" << this->blockNum << std::endl;
+        StaticBuffer::blockAllocMap[this->blockNum] = UNUSED_BLK;
+        return;
+    }
+    else
+    {
+        int bufferNum = StaticBuffer::getBufferNum(this->blockNum);
+        if(bufferNum != E_BLOCKNOTINBUFFER)
+        {
+            if(bufferNum >= 0 && bufferNum < BUFFER_CAPACITY)
+                StaticBuffer::metainfo[bufferNum].free = true;
+            
+            StaticBuffer::blockAllocMap[this->blockNum] = UNUSED_BLK;
+
+            this->blockNum = INVALID_BLOCKNUM; // Reset block number to indicate release
+        }
+    }
 }
  
