@@ -23,6 +23,9 @@ class BlockAccess {
   static RecId linearSearch(int relId, char *attrName, Attribute attrVal, int op);
 
   static int project(int relId, Attribute *record);
+
+  // for stage 10 exercise
+  static int nOfComp;
 };
 
 #endif  // NITCBASE_BLOCKACCESS_H
